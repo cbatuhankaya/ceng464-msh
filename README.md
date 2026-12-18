@@ -7,7 +7,7 @@ C++98 Design Patterns Term Project (1 Integrator + 4 Developers).
 ```text
 ceng464-msh/
 ├── CMakeLists.txt              # Ana proje build dosyası (Integrator)
-├── include/common/             # Ortak sözleşme header'ları (DEĞİŞTİRMEYİN)
+├── include/common/             # Ortak sözleşme header'ları
 │   ├── Types.h
 │   ├── IDevice.h
 │   └── ILogger.h
