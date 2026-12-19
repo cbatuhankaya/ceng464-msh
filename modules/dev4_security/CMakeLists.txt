@@ -11,6 +11,8 @@ set(MSH_COMMON_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
 add_library(dev4_security STATIC
     Alarm.cpp
     InterruptibleTimer.cpp
+    NotificationStrategies.cpp
+    FailureMonitor.cpp
 )
 
 target_include_directories(dev4_security PUBLIC
