@@ -13,6 +13,9 @@ add_library(dev4_security STATIC
     InterruptibleTimer.cpp
     NotificationStrategies.cpp
     FailureMonitor.cpp
+    SecurityHandlers.cpp
+    DetectionHandlers.cpp
+    SecurityManager.cpp
 )
 
 target_include_directories(dev4_security PUBLIC

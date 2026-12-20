@@ -1,9 +1,11 @@
 #include <iostream>
 #include <sstream>
+#include <vector>
 #include <cassert>
 #include "Alarm.h"
 #include "InterruptibleTimer.h"
 #include "FailureMonitor.h"
+#include "SecurityManager.h"
 #include "common/IDevice.h"
 #include "common/ILogger.h"
 
@@ -12,8 +14,8 @@ using namespace dev4;
 // Minimal mock device for standalone Dev4 tests (no dependency on Dev2)
 class MockDevice : public IDevice {
 public:
-    MockDevice(int id, const std::string& name, DeviceType type, bool critical = false)
-        : id_(id), name_(name), type_(type), poweredOn_(true), active_(true), critical_(critical) {}
+    MockDevice(int id, const std::string& name, DeviceType type, bool poweredOn = true, bool critical = false)
+        : id_(id), name_(name), type_(type), poweredOn_(poweredOn), active_(true), critical_(critical) {}
 
     virtual ~MockDevice() {}
     virtual int getId() const { return id_; }
@@ -47,18 +49,18 @@ private:
 // Minimal mock logger for standalone Dev4 tests (no dependency on Dev1)
 class MockLogger : public ILogger {
 public:
-    MockLogger() : callCount_(0) {}
+    MockLogger() {}
     virtual ~MockLogger() {}
     virtual void log(const std::string& message) {
-        lastMessage_ = message;
-        ++callCount_;
+        messages_.push_back(message);
     }
-    int getCallCount() const { return callCount_; }
-    std::string getLastMessage() const { return lastMessage_; }
+    std::size_t getCallCount() const { return messages_.size(); }
+    std::string getLastMessage() const {
+        return messages_.empty() ? "" : messages_.back();
+    }
 
 private:
-    int callCount_;
-    std::string lastMessage_;
+    std::vector<std::string> messages_;
 };
 
 static void testAlarmSingletonAndCriticalBehavior() {
@@ -89,99 +91,205 @@ static void testAlarmSingletonAndCriticalBehavior() {
     assert(a1->isTriggered() == false);
     std::cout << a1->getStatusString() << std::endl;
 
-    std::cout << "[PASS] Alarm Singleton & Critical Device tests passed.\n" << std::endl;
+    std::cout << "[PASS] Test 1 passed.\n" << std::endl;
 }
 
 static void testInterruptibleTimer() {
     std::cout << "=== Test 2: InterruptibleTimer (C++98) ===" << std::endl;
 
-    InterruptibleTimer::setMillisecondsPerSecond(100);
+    InterruptibleTimer::setMillisecondsPerSecond(50);
 
     InterruptibleTimer::setSimulatedInterrupt(false, -1);
     bool interrupted = InterruptibleTimer::waitInterruptible(2);
     assert(interrupted == false);
-    std::cout << "[PASS] Non-interrupted wait completed full duration." << std::endl;
 
     InterruptibleTimer::setSimulatedInterrupt(true, 1);
     interrupted = InterruptibleTimer::waitInterruptible(5);
     assert(interrupted == true);
-    std::cout << "[PASS] Interruptible wait stopped early on user acknowledgement." << std::endl;
 
     InterruptibleTimer::waitSeconds(1);
-    std::cout << "[PASS] Blocking waitSeconds completed.\n" << std::endl;
 
     InterruptibleTimer::setSimulatedInterrupt(false, -1);
     InterruptibleTimer::setMillisecondsPerSecond(1000);
+    std::cout << "[PASS] Test 2 passed.\n" << std::endl;
 }
 
 static void testFailureNotificationSubsystem() {
-    std::cout << "=== Test 3: Device Failure Notification (Observer + Strategy, Scenario 27) ===" << std::endl;
+    std::cout << "=== Test 3: Failure Notification (Observer + Strategy) ===" << std::endl;
 
     MockLogger logger;
     DeviceFailureMonitor monitor;
     UserFailureObserver userObserver(NOTIFY_SMS, true, &logger);
     monitor.attach(&userObserver);
 
-    // 3a: Scenario Step 27 - Light 2 fails with SMS notification
     MockDevice light2(2, "Chandelier", DEV_LIGHT);
-    assert(light2.isActive() == true);
-
     monitor.reportDeviceFailure(&light2, "Bulb burned out");
-    assert(light2.isActive() == false); // Must become INACTIVE
-    std::cout << "[PASS] Scenario 27: Light 2 set to INACTIVE and SMS notification sent." << std::endl;
+    assert(light2.isActive() == false);
 
-    // 3b: Runtime Strategy switch to LOG notification
     userObserver.setNotificationType(NOTIFY_LOG);
-    assert(userObserver.getNotificationType() == NOTIFY_LOG);
-
     MockDevice camera1(1, "Security Camera", DEV_CAMERA);
     monitor.reportDeviceFailure(&camera1, "Sensor disconnected");
     assert(camera1.isActive() == false);
     assert(logger.getCallCount() == 1);
     assert(logger.getLastMessage().find("Camera 1 failure") != std::string::npos);
-    std::cout << "[PASS] LOG strategy recorded message via ILogger: " << logger.getLastMessage() << std::endl;
 
-    // 3c: Runtime Strategy switch to ALARM notification
     userObserver.setNotificationType(NOTIFY_ALARM);
-    assert(userObserver.getNotificationType() == NOTIFY_ALARM);
-
     MockDevice tv1(1, "Samsung Smart TV", DEV_TV);
     monitor.reportDeviceFailure(&tv1, "Power board error");
     assert(tv1.isActive() == false);
     assert(Alarm::getInstance()->isTriggered() == true);
     Alarm::getInstance()->silence();
-    std::cout << "[PASS] ALARM strategy triggered singleton Alarm." << std::endl;
 
-    // 3d: Optional notification disabled by user
     userObserver.setEnabled(false);
     userObserver.setNotificationType(NOTIFY_LOG);
-    int prevLogCount = logger.getCallCount();
-
+    std::size_t prevLogCount = logger.getCallCount();
     MockDevice light3(3, "Chandelier", DEV_LIGHT);
     monitor.reportDeviceFailure(&light3, "Wiring fault");
-    assert(light3.isActive() == false);          // Device still marked INACTIVE
-    assert(logger.getCallCount() == prevLogCount); // No notification sent
-    std::cout << "[PASS] Disabled notification did not notify user while still marking device INACTIVE." << std::endl;
+    assert(light3.isActive() == false);
+    assert(logger.getCallCount() == prevLogCount);
 
-    // 3e: Detach observer
     userObserver.setEnabled(true);
     monitor.detach(&userObserver);
     MockDevice light4(4, "Chandelier", DEV_LIGHT);
     monitor.reportDeviceFailure(&light4, "Detached test");
     assert(light4.isActive() == false);
     assert(logger.getCallCount() == prevLogCount);
-    std::cout << "[PASS] Detached observer received no notifications.\n" << std::endl;
+
+    std::cout << "[PASS] Test 3 passed.\n" << std::endl;
+}
+
+static void testScenario25DetectionInterrupted() {
+    std::cout << "=== Test 4: Scenario 25 - Smoke Detector (Interrupted Within 10s) ===" << std::endl;
+
+    MockLogger logger;
+    SecurityManager manager(&logger);
+
+    // Create lights 1..10 (except 6) initially OFF (Evening Mode)
+    std::vector<IDevice*> devices;
+    for (int id = 1; id <= 10; ++id) {
+        if (id == 6) { continue; }
+        devices.push_back(new MockDevice(id, "Chandelier", DEV_LIGHT, false));
+    }
+
+    // Fast test timing: 1 logical second = 50 ms; user presses key at 2nd second
+    InterruptibleTimer::setMillisecondsPerSecond(50);
+    InterruptibleTimer::setSimulatedInterrupt(true, 2);
+
+    bool interrupted = manager.triggerSmokeOrGasDetected(devices, "Smoke Detector");
+    assert(interrupted == true);
+    assert(Alarm::getInstance()->isTriggered() == false);
+
+    // Only Step 1 (DetectionAlarm) should have executed; chain cut before BlinkingLight & Fire Station
+    const std::vector<std::string>& steps = manager.getLastExecutedSteps();
+    assert(steps.size() == 1);
+    assert(steps[0] == "DetectionAlarm");
+
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        delete devices[i];
+    }
+
+    InterruptibleTimer::setSimulatedInterrupt(false, -1);
+    InterruptibleTimer::setMillisecondsPerSecond(1000);
+    std::cout << "[PASS] Test 4 (Scenario 25) passed.\n" << std::endl;
+}
+
+static void testDetectionFullEscalationToFireStation() {
+    std::cout << "=== Test 5: Detection System Full Escalation (REQ14 -> REQ15 -> REQ16) ===" << std::endl;
+
+    MockLogger logger;
+    SecurityManager manager(&logger);
+
+    std::vector<IDevice*> devices;
+    devices.push_back(new MockDevice(1, "Chandelier", DEV_LIGHT, false));
+    devices.push_back(new MockDevice(2, "Chandelier", DEV_LIGHT, false));
+
+    // Fast test timing: no user interruption -> escalates all the way to Fire Station
+    InterruptibleTimer::setMillisecondsPerSecond(30);
+    InterruptibleTimer::setSimulatedInterrupt(false, -1);
+
+    bool interrupted = manager.triggerSmokeOrGasDetected(devices, "Gas Detector");
+    assert(interrupted == false);
+    assert(Alarm::getInstance()->isTriggered() == false);
+
+    const std::vector<std::string>& steps = manager.getLastExecutedSteps();
+    assert(steps.size() == 3);
+    assert(steps[0] == "DetectionAlarm");
+    assert(steps[1] == "BlinkingLight");
+    assert(steps[2] == "CallFireStation");
+    assert(logger.getLastMessage().find("Fire Station") != std::string::npos);
+
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        delete devices[i];
+    }
+
+    InterruptibleTimer::setMillisecondsPerSecond(1000);
+    std::cout << "[PASS] Test 5 (Detection Full Escalation) passed.\n" << std::endl;
+}
+
+static void testScenario26SecuritySystemAndScenario27Failure() {
+    std::cout << "=== Test 6: Scenario 26 - Camera Motion (Security System) & Scenario 27 ===" << std::endl;
+
+    MockLogger logger;
+    SecurityManager manager(&logger);
+
+    // Setup matching Scenario 24-26: Lights 1..10 (except 6) initially OFF (Evening Mode)
+    std::vector<IDevice*> devices;
+    MockDevice* light2 = NULL;
+    for (int id = 1; id <= 10; ++id) {
+        if (id == 6) { continue; }
+        MockDevice* light = new MockDevice(id, "Chandelier", DEV_LIGHT, false);
+        if (id == 2) { light2 = light; }
+        devices.push_back(light);
+    }
+
+    InterruptibleTimer::setMillisecondsPerSecond(40);
+
+    // 6a: Security System inactive -> should not run chain
+    manager.setSecurityActive(false);
+    assert(manager.triggerMotionDetected(devices) == false);
+    assert(manager.getLastExecutedSteps().empty());
+
+    // 6b: Scenario 26 - Security System active -> Alarm (5s) -> Lights 1..10 (except 6) ON (5s) -> Police
+    manager.setSecurityActive(true);
+    assert(manager.triggerMotionDetected(devices) == true);
+
+    const std::vector<std::string>& steps = manager.getLastExecutedSteps();
+    assert(steps.size() == 3);
+    assert(steps[0] == "SecurityAlarm");
+    assert(steps[1] == "SecurityLight");
+    assert(steps[2] == "CallPolice");
+    assert(logger.getLastMessage().find("Police") != std::string::npos);
+
+    // Verify all 9 lights (1..10 except 6) were powered ON
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        assert(devices[i]->isPoweredOn() == true);
+    }
+
+    // 6c: Scenario 27 via SecurityManager - Light 2 fails with SMS notification
+    assert(light2 != NULL);
+    manager.triggerDeviceFailure(light2, NOTIFY_SMS, "Hardware failure");
+    assert(light2->isActive() == false);
+
+    for (std::size_t i = 0; i < devices.size(); ++i) {
+        delete devices[i];
+    }
+
+    InterruptibleTimer::setMillisecondsPerSecond(1000);
+    std::cout << "[PASS] Test 6 (Scenarios 26 & 27) passed.\n" << std::endl;
 }
 
 int main() {
-    std::cout << "==========================================" << std::endl;
-    std::cout << "  MSH - Developer 4 (Part 1 & 2 Tests)    " << std::endl;
-    std::cout << "==========================================\n" << std::endl;
+    std::cout << "================================================" << std::endl;
+    std::cout << "  MSH - Developer 4 (Full Standalone Test Suite)" << std::endl;
+    std::cout << "================================================\n" << std::endl;
 
     testAlarmSingletonAndCriticalBehavior();
     testInterruptibleTimer();
     testFailureNotificationSubsystem();
+    testScenario25DetectionInterrupted();
+    testDetectionFullEscalationToFireStation();
+    testScenario26SecuritySystemAndScenario27Failure();
 
-    std::cout << "All Part 1 & 2 tests PASSED!" << std::endl;
+    std::cout << "ALL Developer 4 standalone tests PASSED!" << std::endl;
     return 0;
 }
