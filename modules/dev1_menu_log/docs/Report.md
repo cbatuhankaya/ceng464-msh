@@ -51,7 +51,12 @@ ctest --test-dir build_dev1 --output-on-failure
 `test_main.cpp` verifies Singleton identity, `ILogger*` polymorphism, append/reopen/close safety, ignored writes when closed, exact call order for commands 1–10, blank-line skipping, trailing-char/non-numeric/out-of-range rejection, menu redisplay count, timestamp format, EOF shutdown via `ShutdownCommand`, `NULL` service handling, and direct `Command::execute()` logging.
 
 ## AI Usage Declaration
-TODO (required by the project): state which AI tools were used, for what tasks, and what you personally reviewed/verified.
+AI coding assistants (Claude and Antigravity) were used as supporting tools during the development of the Developer 1 module (`modules/dev1_menu_log`):
+
+- **Design & Code Assistance:** Reviewing the initial module structure against the team's shared C++98 contract (`Types.h`, `IDevice.h`, `ILogger.h`) and combining two draft implementations of `FileLogger` (Singleton), `Command`, `MSHFacade` (Facade), and `MenuController`.
+- **Debugging & Refactoring:** Fixing the trailing-character input parsing bug in `MenuController::readChoice()` (e.g., rejecting `1x` and `5 abc`), skipping blank lines left by sub-prompts, routing EOF through `ShutdownCommand`, adding optional `ILogger*` injection in `MSHFacade`, and aligning `CMakeLists.txt` for both standalone and `add_subdirectory` builds.
+- **Testing & Documentation:** Expanding `test_main.cpp` mock tests, refining `Dev1_Class_Diagram.puml`, drafting the 22 LLRs (`LLR.md`) mapped to `REQ1–REQ4`, and structuring `Report.md`.
+- **Human Review & Verification:** I reviewed all generated code against the course requirements and C++98 restrictions (`-std=c++98 -Wall -Wextra -pedantic`), verified all standalone and integration-style builds with `cmake` and `ctest` (all checks passed), supplied the team member information for the `About` screen, and managed the Git branch workflow and final submission.
 
 ## Commit History
 TODO: insert screenshot of the `dev1-menu-log` branch commit history.
