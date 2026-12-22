@@ -82,16 +82,15 @@ void MSHFacade::showManual(std::ostream& out) const {
         << "The menu is shown again after every operation.\n";
 }
 void MSHFacade::showAbout(std::ostream& out) const {
-    // TODO: replace placeholders with real names and student numbers.
     out << "\n--- About My Sweet Home (MSH) ---\n"
         << "Smart home management system for IoT devices.\n"
         << "CENG-464 Design Patterns with C++ Term Project (C++98)\n"
         << "Developers:\n"
-        << "  Integrator  : <name - student no>\n"
-        << "  Developer 1 : <name - student no> (Menu, Facade, Command, Logger)\n"
-        << "  Developer 2 : <name - student no> (Devices, Factories, Prototype, Adapter)\n"
-        << "  Developer 3 : <name - student no> (Modes, States, Memento)\n"
-        << "  Developer 4 : <name - student no> (Alarm, Observer, Security & Detection)\n";
+        << "  Integrator  : Ahmet Bal - 230201031\n"
+        << "  Developer 1 : Tuğba Metin - 230201020 (Menu, Facade, Command, Logger)\n"
+        << "  Developer 2 : Ufuk Memiş - 230201053 (Devices, Factories, Prototype, Adapter)\n"
+        << "  Developer 3 : Leonard Atalay Demir - 230201043 (Modes, States, Memento)\n"
+        << "  Developer 4 : Cemal Batuhan Kaya - 230201023 (Alarm, Observer, Security & Detection)\n";
 }
 void MSHFacade::shutdown() {
     if (m_shutdownService != NULL) m_shutdownService->shutdown();
