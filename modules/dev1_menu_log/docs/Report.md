@@ -1,4 +1,4 @@
-# Developer 1 Report — Menu, Keyboard Interaction & Logging (`modules/dev1_menu_log`)
+﻿# Developer 1 Report — Menu, Keyboard Interaction & Logging (`modules/dev1_menu_log`)
 
 ## Scope
 This module implements the MSH main menu (1–10), keyboard interaction with input validation, Manual and About screens, command dispatch, the facade boundary to other modules, and persistent timestamped operation logging (**REQ1, REQ2, REQ3, REQ4**).
@@ -59,4 +59,4 @@ AI coding assistants (Claude and Antigravity) were used as supporting tools duri
 - **Human Review & Verification:** I reviewed all generated code against the course requirements and C++98 restrictions (`-std=c++98 -Wall -Wextra -pedantic`), verified all standalone and integration-style builds with `cmake` and `ctest` (all checks passed), supplied the team member information for the `About` screen, and managed the Git branch workflow and final submission.
 
 ## Commit History
-TODO: insert screenshot of the `dev1-menu-log` branch commit history.
+![Commit history](commit_history.png)
