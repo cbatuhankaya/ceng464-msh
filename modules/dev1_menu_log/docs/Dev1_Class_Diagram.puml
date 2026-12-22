@@ -1,0 +1,145 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Common (shared contract - reference)" {
+  interface ILogger <<shared>> {
+    + {abstract} ~ILogger()
+    + {abstract} log(message : const string&) : void
+  }
+
+  interface IDevice <<shared>> {
+    + {abstract} ~IDevice()
+    + {abstract} getId() : int
+    + {abstract} getName() : string
+    + {abstract} getType() : DeviceType
+    + {abstract} powerOn() : void
+    + {abstract} powerOff() : void
+    + {abstract} isPoweredOn() : bool
+    + {abstract} isActive() : bool
+    + {abstract} isCritical() : bool
+    + {abstract} getStatusString() : string
+    + {abstract} clone() : IDevice*
+  }
+}
+
+package "Dev1 Menu & Log (modules/dev1_menu_log)" {
+  class FileLogger <<Singleton>> {
+    - m_file : ofstream
+    - m_fileName : string
+    - m_open : bool
+    - FileLogger()
+    - FileLogger(const FileLogger&)
+    - operator=(const FileLogger&) : FileLogger&
+    + {static} getInstance() : FileLogger&
+    + open(fileName : const string&) : bool
+    + close() : void
+    + log(message : const string&) : void
+    + isOpen() : bool
+    + getFileName() : string
+  }
+
+  interface IHomeStatusService {
+    + {abstract} showHomeStatus(out : ostream&) : void
+  }
+
+  interface IDeviceService {
+    + {abstract} addDevice(in : istream&, out : ostream&) : void
+    + {abstract} removeDevice(in : istream&, out : ostream&) : void
+    + {abstract} powerOnDevice(in : istream&, out : ostream&) : void
+    + {abstract} powerOffDevice(in : istream&, out : ostream&) : void
+  }
+
+  interface IModeService {
+    + {abstract} changeMode(in : istream&, out : ostream&) : void
+  }
+
+  interface IStateService {
+    + {abstract} changeState(in : istream&, out : ostream&) : void
+  }
+
+  interface IShutdownService {
+    + {abstract} shutdown() : void
+  }
+
+  class MSHFacade <<Facade>> {
+    - m_statusService : IHomeStatusService*
+    - m_deviceService : IDeviceService*
+    - m_modeService : IModeService*
+    - m_stateService : IStateService*
+    - m_shutdownService : IShutdownService*
+    - m_logger : ILogger*
+    + setHomeStatusService(service : IHomeStatusService*) : void
+    + setDeviceService(service : IDeviceService*) : void
+    + setModeService(service : IModeService*) : void
+    + setStateService(service : IStateService*) : void
+    + setShutdownService(service : IShutdownService*) : void
+    + setLogger(logger : ILogger*) : void
+    + getHomeStatus(out : ostream&) : void
+    + addDevice(in : istream&, out : ostream&) : void
+    + removeDevice(in : istream&, out : ostream&) : void
+    + powerOnDevice(in : istream&, out : ostream&) : void
+    + powerOffDevice(in : istream&, out : ostream&) : void
+    + changeMode(in : istream&, out : ostream&) : void
+    + changeState(in : istream&, out : ostream&) : void
+    + showManual(out : ostream&) : void
+    + showAbout(out : ostream&) : void
+    + shutdown() : void
+    + logAction(message : const string&) : void
+  }
+
+  abstract class Command <<Command>> {
+    + {abstract} ~Command()
+    + {abstract} execute(facade : MSHFacade&, in : istream&, out : ostream&) : void
+    + {abstract} getName() : string
+    + isExit() : bool
+  }
+
+  class GetHomeStatusCommand
+  class AddDeviceCommand
+  class RemoveDeviceCommand
+  class PowerOnCommand
+  class PowerOffCommand
+  class ChangeModeCommand
+  class ChangeStateCommand
+  class ManualCommand
+  class AboutCommand
+  class ShutdownCommand
+
+  class MenuController <<Invoker>> {
+    - m_facade : MSHFacade&
+    - m_commands : map<int, Command*>
+    + MenuController(facade : MSHFacade&)
+    + ~MenuController()
+    + run(in : istream&, out : ostream&) : void
+    - registerCommands() : void
+    - displayMenu(out : ostream&) : void
+    - readChoice(in : istream&, out : ostream&, choice : int&) : bool
+  }
+}
+
+ILogger <|.. FileLogger
+MenuController --> "1" MSHFacade : invokes & logs via
+MenuController *--> "10" Command : owns
+Command <|-- GetHomeStatusCommand
+Command <|-- AddDeviceCommand
+Command <|-- RemoveDeviceCommand
+Command <|-- PowerOnCommand
+Command <|-- PowerOffCommand
+Command <|-- ChangeModeCommand
+Command <|-- ChangeStateCommand
+Command <|-- ManualCommand
+Command <|-- AboutCommand
+Command <|-- ShutdownCommand
+Command ..> MSHFacade : receiver & logs
+
+MSHFacade o--> "0..1" IHomeStatusService : non-owning
+MSHFacade o--> "0..1" IDeviceService : non-owning
+MSHFacade o--> "0..1" IModeService : non-owning
+MSHFacade o--> "0..1" IStateService : non-owning
+MSHFacade o--> "0..1" IShutdownService : non-owning
+MSHFacade o--> "0..1" ILogger : optional
+MSHFacade ..> FileLogger : default logger
+MenuController ..> FileLogger : closes on exit
+IDeviceService ..> IDevice : implementer manages
+@enduml
