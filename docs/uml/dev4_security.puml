@@ -1,0 +1,216 @@
+@startuml dev4_security
+title MSH - Developer 4: Security, Detection, Alarm & Failure Notification (Class Diagram)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 16
+skinparam ranksep 28
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classFontSize 12
+
+' =========================================================
+' Developer 4 Module (modules/dev4_security/)
+' =========================================================
+package "dev4_security" {
+
+    class SecurityManager <<Coordinator>> {
+        - logger_ : ILogger*
+        - securitySystemActive_ : bool
+        - failureMonitor_ : DeviceFailureMonitor
+        - userObserver_ : UserFailureObserver
+        + setSecurityActive(active : bool) : void
+        + setNotificationType(type : NotificationType) : void
+        + setNotificationEnabled(enabled : bool) : void
+        + triggerMotionDetected(devices) : bool
+        + triggerSmokeOrGasDetected(devices, source) : bool
+        + triggerDeviceFailure(device, type, reason) : void
+        + getAlarm() : Alarm*
+    }
+
+    package "Chain of Responsibility (Security & Detection)" #F9FAFB {
+        class EmergencyContext {
+            + devices : vector<IDevice*>*
+            + logger : ILogger*
+            + triggerSource : string
+            + interrupted : bool
+            + executedSteps : vector<string>
+        }
+
+        abstract class EmergencyHandler <<Handler>> {
+            - next_ : EmergencyHandler*
+            + setNext(next : EmergencyHandler*) : void
+            + handle(ctx : EmergencyContext&) : void
+            # {abstract} executeStep(ctx : EmergencyContext&) : bool
+        }
+
+        class SecurityAlarmHandler {
+            - durationSeconds_ : int
+            # executeStep(ctx) : bool
+        }
+
+        class SecurityLightHandler {
+            - durationSeconds_ : int
+            # executeStep(ctx) : bool
+        }
+
+        class CallPoliceHandler {
+            # executeStep(ctx) : bool
+        }
+
+        class DetectionAlarmHandler {
+            - durationSeconds_ : int
+            # executeStep(ctx) : bool
+        }
+
+        class BlinkingLightHandler {
+            - blinkCycles_ : int
+            - intervalSeconds_ : int
+            # executeStep(ctx) : bool
+        }
+
+        class CallFireStationHandler {
+            # executeStep(ctx) : bool
+        }
+    }
+
+    package "Observer & Strategy (Failure Notification)" #F9FAFB {
+        class DeviceFailureMonitor <<Subject>> {
+            - observers_ : vector<IFailureObserver*>
+            + attach(obs : IFailureObserver*) : void
+            + detach(obs : IFailureObserver*) : void
+            + reportDeviceFailure(dev, reason) : void
+        }
+
+        interface IFailureObserver <<Observer>> {
+            + onDeviceFailed(dev : IDevice*, reason) : void
+        }
+
+        class UserFailureObserver <<ConcreteObserver>> {
+            - strategy_ : INotificationStrategy*
+            - currentType_ : NotificationType
+            - enabled_ : bool
+            - logger_ : ILogger*
+            + onDeviceFailed(dev : IDevice*, reason) : void
+            + setNotificationType(type) : void
+            + setEnabled(enabled : bool) : void
+        }
+
+        interface INotificationStrategy <<Strategy>> {
+            + notify(label, reason) : void
+            + getType() : NotificationType
+        }
+
+        class LogNotificationStrategy {
+            - logger_ : ILogger*
+            + notify(label, reason) : void
+        }
+
+        class AlarmNotificationStrategy {
+            + notify(label, reason) : void
+        }
+
+        class SMSNotificationStrategy {
+            + notify(label, reason) : void
+        }
+    }
+
+    package "Singleton & Timer" #F9FAFB {
+        class Alarm <<Singleton>> {
+            - {static} instance : Alarm
+            - id_ : int
+            - name_ : string
+            - poweredOn_ : bool
+            - active_ : bool
+            - triggered_ : bool
+            - Alarm()
+            + {static} getInstance() : Alarm*
+            + powerOn() : void
+            + powerOff() : void
+            + isCritical() : bool
+            + trigger(reason) : void
+            + silence() : void
+        }
+
+        class InterruptibleTimer <<Utility>> {
+            + {static} waitSeconds(sec : int) : void
+            + {static} waitInterruptible(sec : int) : bool
+        }
+    }
+}
+
+' =========================================================
+' Shared Common Interfaces (include/common/) — Bottom row
+' =========================================================
+package "common (Shared Contract)" #EEF2F7 {
+    interface IDevice {
+        + getId() : int
+        + getName() : string
+        + getType() : DeviceType
+        + powerOn() : void
+        + powerOff() : void
+        + isActive() : bool
+        + setActive(active : bool) : void
+        + isCritical() : bool
+        + clone() : IDevice*
+    }
+
+    interface ILogger {
+        + log(message : string) : void
+    }
+}
+
+' =========================================================
+' Relationships
+' =========================================================
+
+' Coordinator composition & associations
+SecurityManager *-- "1" DeviceFailureMonitor
+SecurityManager *-- "1" UserFailureObserver
+SecurityManager *-- "6" EmergencyHandler : owns chains
+SecurityManager ..> EmergencyContext : creates
+SecurityManager ..> Alarm : accesses
+SecurityManager o--> "0..1" ILogger
+
+' Chain of Responsibility
+EmergencyHandler o--> "0..1 next" EmergencyHandler
+EmergencyHandler ..> EmergencyContext : processes
+EmergencyHandler <|-- SecurityAlarmHandler
+EmergencyHandler <|-- SecurityLightHandler
+EmergencyHandler <|-- CallPoliceHandler
+EmergencyHandler <|-- DetectionAlarmHandler
+EmergencyHandler <|-- BlinkingLightHandler
+EmergencyHandler <|-- CallFireStationHandler
+
+' Handler dependencies
+SecurityAlarmHandler ..> Alarm
+SecurityAlarmHandler ..> InterruptibleTimer
+SecurityLightHandler ..> InterruptibleTimer
+SecurityLightHandler ..> IDevice : powers ON
+DetectionAlarmHandler ..> Alarm
+DetectionAlarmHandler ..> InterruptibleTimer
+BlinkingLightHandler ..> InterruptibleTimer
+BlinkingLightHandler ..> IDevice : blinks ON/OFF
+CallFireStationHandler ..> Alarm
+
+' Observer & Strategy
+DeviceFailureMonitor o--> "0..*" IFailureObserver
+DeviceFailureMonitor ..> IDevice : marks INACTIVE
+IFailureObserver <|.. UserFailureObserver
+UserFailureObserver *--> "1" INotificationStrategy
+INotificationStrategy <|.. LogNotificationStrategy
+INotificationStrategy <|.. AlarmNotificationStrategy
+INotificationStrategy <|.. SMSNotificationStrategy
+LogNotificationStrategy o--> "0..1" ILogger
+AlarmNotificationStrategy ..> Alarm : triggers
+
+' Singleton implements IDevice
+Alarm ..|> IDevice
+
+' Layout guidance to place common package neatly at the bottom
+InterruptibleTimer -[hidden]down- IDevice
+Alarm -[hidden]down- IDevice
+LogNotificationStrategy -[hidden]down- ILogger
+
+@enduml
