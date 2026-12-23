@@ -59,4 +59,5 @@ AI coding assistants (Claude and Antigravity) were used as supporting tools duri
 - **Human Review & Verification:** I reviewed all generated code against the course requirements and C++98 restrictions (`-std=c++98 -Wall -Wextra -pedantic`), verified all standalone and integration-style builds with `cmake` and `ctest` (all checks passed), supplied the team member information for the `About` screen, and managed the Git branch workflow and final submission.
 
 ## Commit History
-![Commit history](commit_history.png)
+![Commit history](assets/dev1_commit_history.png)
+
