@@ -150,6 +150,6 @@ cmake --build build_dev4
 
 ### AI Usage Declaration
 
-We used AI at the beginning to divide the project into 4 parts for a fairly balanced workload and distributed it amongst ourselves. The AI also helped define the basic compatibility rules and built the shared interfaces (`IDevice.h`, `ILogger.h`, and `Types.h`) so our modules would work together when merged.
+We have used AI at the beginning to divide the project into 4 parts for all the developers to have a fairly balanced workload and distributed it amongst ourselves, also the AI made sure our modules would be compatible and worked when merged so it declared the basic rules for everyone to follow and it built the shared interfaces (`IDevice.h`, `ILogger.h`, and `Types.h`).
 
-For this module, I used an AI coding assistant (Antigravity / Gemini) to assist with implementing the code, help verify C++98 rules, debug the cross-platform keyboard interrupt timer, and generate the PlantUML diagram. Every part of the code was compiled, tested against Scenarios 25–27, reviewed, and committed step by step on the `dev4-security` branch.
+Also for this module, I used an AI coding assistant (Antigravity / Gemini) to assist with implementing the code, help verify C++98 rules, debug the cross platform keyboard interrupt timer, generate the PlantUML diagram. Every part of the code was compiled, tested against Scenarios 25–27, reviewed, and committed step by step on the `dev4-security` branch.
