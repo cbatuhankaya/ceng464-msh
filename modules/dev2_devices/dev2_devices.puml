@@ -1,0 +1,255 @@
+@startuml dev2_devices
+title MSH - Developer 2: Devices Module (C++98)
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Common Contract (Reference)" #F4F6F8 {
+    interface IDevice {
+        + getId() : int
+        + setId(id : int) : void
+        + getName() : string
+        + getType() : DeviceType
+        + powerOn() : void
+        + powerOff() : void
+        + isPoweredOn() : bool
+        + isActive() : bool
+        + setActive(active : bool) : void
+        + isCritical() : bool
+        + getStatusString() : string
+        + clone() : IDevice*
+    }
+
+    interface ILogger {
+        + log(message : string) : void
+    }
+}
+
+package "modules/dev2_devices" {
+    abstract class Device {
+        # id_ : int
+        # name_ : string
+        # type_ : DeviceType
+        # poweredOn_ : bool
+        # active_ : bool
+        # critical_ : bool
+        + powerOn() : void
+        + powerOff() : void
+        + isCritical() : bool
+        + getStatusString() : string
+        + {abstract} clone() : IDevice*
+        + {static} typeToString(type : DeviceType) : string
+    }
+
+    class Light {
+        # color_ : string
+        # illumination_ : int
+        + getColor() : string
+        + setColor(color : string) : void
+        + getIllumination() : int
+        + setIllumination(illumination : int) : void
+        + clone() : IDevice*
+    }
+
+    class ChinaLight <<Adaptee>> {
+        - modelLabel_ : string
+        - tintCode_ : string
+        - voltageLevel_ : int
+        - lumens_ : int
+        - hardwareOk_ : bool
+        + supplyVoltage(volts : int) : void
+        + getVoltageLevel() : int
+        + setTintCode(code : string) : void
+        + getTintCode() : string
+        + setLumens(lumens : int) : void
+        + getLumens() : int
+        + setHardwareFlag(ok : bool) : void
+        + checkHardwareOk() : bool
+        + queryChinaStatus() : string
+    }
+
+    class ChinaLightAdapter <<Adapter>> {
+        - adaptee_ : ChinaLight*
+        + powerOn() : void
+        + powerOff() : void
+        + isPoweredOn() : bool
+        + isActive() : bool
+        + setActive(active : bool) : void
+        + getColor() : string
+        + setColor(color : string) : void
+        + getIllumination() : int
+        + setIllumination(illumination : int) : void
+        + getStatusString() : string
+        + clone() : IDevice*
+        + getAdaptee() : const ChinaLight*
+    }
+
+    class Camera {
+        - motionDetection_ : bool
+        - fps_ : int
+        - nightVision_ : bool
+        + isMotionDetectionEnabled() : bool
+        + setMotionDetection(enabled : bool) : void
+        + getFps() : int
+        + setFps(fps : int) : void
+        + hasNightVision() : bool
+        + setNightVision(enabled : bool) : void
+        + clone() : IDevice*
+    }
+
+    abstract class TV {
+        # brand_ : string
+        # volume_ : int
+        # channel_ : int
+        + getBrand() : string
+        + getVolume() : int
+        + setVolume(volume : int) : void
+        + getChannel() : int
+        + setChannel(channel : int) : void
+        + {abstract} clone() : IDevice*
+    }
+
+    class SamsungTV {
+        - smartHubEnabled_ : bool
+        + isSmartHubEnabled() : bool
+        + setSmartHubEnabled(enabled : bool) : void
+        + clone() : IDevice*
+    }
+
+    class LGTV {
+        - webOsVersion_ : string
+        + getWebOsVersion() : string
+        + setWebOsVersion(version : string) : void
+        + clone() : IDevice*
+    }
+
+    class SoundSystem {
+        - volume_ : int
+        - source_ : string
+        + getVolume() : int
+        + setVolume(volume : int) : void
+        + getSource() : string
+        + setSource(source : string) : void
+        + clone() : IDevice*
+    }
+
+    class SmokeDetector {
+        - sensitivity_ : double
+        - smokeDetected_ : bool
+        + getSensitivity() : double
+        + isSmokeDetected() : bool
+        + setSmokeDetected(detected : bool) : void
+        + clone() : IDevice*
+    }
+
+    class GasDetector {
+        - sensitivity_ : double
+        - gasDetected_ : bool
+        + getSensitivity() : double
+        + isGasDetected() : bool
+        + setGasDetected(detected : bool) : void
+        + clone() : IDevice*
+    }
+
+    abstract class DetectorFactory <<Abstract Factory>> {
+        + {abstract} createSmokeDetector(name : string) : SmokeDetector*
+        + {abstract} createGasDetector(name : string) : GasDetector*
+    }
+
+    class StandardDetectorFactory {
+        + createSmokeDetector(name : string) : SmokeDetector*
+        + createGasDetector(name : string) : GasDetector*
+    }
+
+    class IndustrialDetectorFactory {
+        + createSmokeDetector(name : string) : SmokeDetector*
+        + createGasDetector(name : string) : GasDetector*
+    }
+
+    abstract class DeviceFactory <<Factory Method>> {
+        + {abstract} createDevice(name : string) : IDevice*
+    }
+
+    class LightFactory
+    class ChinaLightFactory
+    class CameraFactory
+    class SamsungTVFactory
+    class LGTVFactory
+    class SoundSystemFactory
+
+    class DeviceManager {
+        - devices_ : vector<IDevice*>
+        - nextIds_ : map<DeviceType, int>
+        - logger_ : ILogger*
+        + addDevice(device : IDevice*) : int
+        + addClonedDevices(prototype : const IDevice*, count : int) : vector<int>
+        + addDetectorPair(factory : const DetectorFactory&, baseName : string) : pair<int, int>
+        + removeDevice(id : int) : bool
+        + removeDevice(type : DeviceType, id : int) : bool
+        + getDevice(id : int) : IDevice*
+        + getDevice(type : DeviceType, id : int) : IDevice*
+        + getDevicesByType(type : DeviceType) : vector<IDevice*>
+        + getAllDevices() : vector<IDevice*>
+        + powerOnDevice(id : int) : bool
+        + powerOnDevice(type : DeviceType, id : int) : bool
+        + powerOffDevice(id : int) : bool
+        + powerOffDevice(type : DeviceType, id : int) : bool
+        + getNextId(type : DeviceType) : int
+        + getDeviceSummary(type : DeviceType) : string
+        + getAllDevicesStatus() : string
+    }
+}
+
+' Inheritance & Realization
+IDevice <|.. Device
+Device <|-- Light
+Light <|-- ChinaLightAdapter
+Device <|-- Camera
+Device <|-- TV
+TV <|-- SamsungTV
+TV <|-- LGTV
+Device <|-- SoundSystem
+Device <|-- SmokeDetector
+Device <|-- GasDetector
+
+' Adapter composition (owns ChinaLight)
+ChinaLightAdapter *-- "1" ChinaLight : adapts
+
+' Abstract Factory
+DetectorFactory <|-- StandardDetectorFactory
+DetectorFactory <|-- IndustrialDetectorFactory
+StandardDetectorFactory ..> SmokeDetector : <<creates>>
+StandardDetectorFactory ..> GasDetector : <<creates>>
+IndustrialDetectorFactory ..> SmokeDetector : <<creates>>
+IndustrialDetectorFactory ..> GasDetector : <<creates>>
+
+' Factory Method
+DeviceFactory <|-- LightFactory
+DeviceFactory <|-- ChinaLightFactory
+DeviceFactory <|-- CameraFactory
+DeviceFactory <|-- SamsungTVFactory
+DeviceFactory <|-- LGTVFactory
+DeviceFactory <|-- SoundSystemFactory
+LightFactory ..> Light : <<creates>>
+ChinaLightFactory ..> ChinaLightAdapter : <<creates>>
+CameraFactory ..> Camera : <<creates>>
+SamsungTVFactory ..> SamsungTV : <<creates>>
+LGTVFactory ..> LGTV : <<creates>>
+SoundSystemFactory ..> SoundSystem : <<creates>>
+
+' DeviceManager relationships
+DeviceManager o-- "0..*" IDevice : owns
+DeviceManager ..> DetectorFactory : uses
+DeviceManager ..> ILogger : logs via
+
+note right of ChinaLightAdapter
+  Object Adapter + Prototype deep copy:
+  powerOn() -> supplyVoltage(220)
+  powerOff() -> supplyVoltage(0)
+  illumination (%) <-> lumens (x10)
+end note
+
+note bottom of DeviceManager
+  nextIds_ silinme sirasinda azaltilmaz;
+  orn: Light 6 ve 2 silinince yeni Light ID=11 olur.
+end note
+@enduml
