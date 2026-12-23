@@ -7,8 +7,24 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
-# Integrator will uncomment and link developer modules during final integration:
-# add_subdirectory(modules/dev1_menu_log)
-# add_subdirectory(modules/dev2_devices)
-# add_subdirectory(modules/dev3_modes_states)
-# add_subdirectory(modules/dev4_security)
+# Disable sub-module test executables during top-level integration build
+set(DEV2_BUILD_TESTS OFF CACHE BOOL "Build Dev2 standalone tests" FORCE)
+set(DEV3_BUILD_TESTS OFF CACHE BOOL "Build Dev3 standalone tests" FORCE)
+
+add_subdirectory(modules/dev1_menu_log)
+add_subdirectory(modules/dev2_devices)
+add_subdirectory(modules/dev3_modes_states)
+add_subdirectory(modules/dev4_security)
+
+add_executable(msh_app src/main.cpp)
+
+target_link_libraries(msh_app PRIVATE
+    dev1_menu_log
+    dev2_devices
+    dev3_modes_states
+    dev4_security
+)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(msh_app PRIVATE -Wall -Wextra -pedantic)
+endif()
