@@ -12,7 +12,6 @@ package "include/common (shared contract)" #EEEEEE {
     +isPoweredOn() : bool
     +isActive() : bool
     +isCritical() : bool
-    ...
   }
   interface ILogger <<reference>> {
     +log(message : const std::string&) : void
